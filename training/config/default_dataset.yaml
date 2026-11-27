@@ -1,0 +1,90 @@
+# Shared loader, preprocessing and augmentation configuration; recipe: default.yaml.
+data:
+  train:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: 8
+    max_img_per_gpu: 24
+    # Shuffling in PyTorch DataLoader can sometimes copy large dicts and exceed CPU memory
+    # (see: https://github.com/pytorch/pytorch/issues/13246).
+    # To avoid this, set shuffle=False and enable common_config.inside_random=True instead.
+    shuffle: True
+    pin_memory: False
+    common_config:  # shared loader settings
+      fix_img_num: -1 # -1 means do not fix the number of images
+      fix_aspect_ratio: 1.0
+      load_track: False
+      track_num: 1024
+      training: True
+      inside_random: True
+      img_size: 224
+      patch_size: 14
+      rescale: True
+      rescale_aug: True
+      landscape_check: False
+      debug: False
+      get_nearby: True
+      load_depth: True
+      img_nums: [2, 24]
+      repeat_batch: False
+
+      augs:
+        # Photometric aug 默认关闭: OCCAM 保护 pretrained representation, 只保留 occlusion aug。
+        # 上游 VGGT 的强 jitter (0.5/0.5/0.5/0.1, p=0.9, 30% 逐帧独立) + grayscale 不再使用。
+        # 颜色鲁棒性 ablation: 给 color_jitter 显式填更弱的幅度, 并保持 cojitter_ratio=0.0 (所有 views 共享)。
+        cojitter: True
+        cojitter_ratio: 0.0    # 开启 photometric aug 时逐帧独立的概率; 0.0 = 始终全 views 共享
+        scales: [0.8, 1.2]       # 主点居中随机裁剪尺度; 每轴采样后截到 1.0 (上游 VGGT 写法, 见训练系统 §3)
+        aspects: [0.33, 1.0]
+        color_jitter: null     # null = 不做 ColorJitter
+        gray_scale: False
+        gau_blur: False
+        occlusion:
+          enabled: ${occlusion_enabled}   # ← 单一顶层开关控制 (ablation 覆盖)
+          tau: 0.05            # P(所有帧同时被遮挡) 的上界
+          p_cap: 0.9           # per-frame 遮挡概率封顶,防止 S 很大时 p→1
+          mean_fill: [0.485, 0.456, 0.406]
+          coverage_options: [0.02, 0.03, 0.05, 0.08, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50]
+          max_primitives: 4
+          # 跨视图恢复监督合格像素 recovery_mask = occ ∧ GT 有效 ∧ 输入共视, 在生成遮挡时算好随样本传给 loss
+          z_tol: 0.05              # 共视对称 z-buffer 相对容差; 吸收 COLMAP-derived depth 的 ~2-5% 噪声 (ADR-0006)
+          min_recovery_pixels: 100 # 合格像素低于此值时先随机撤 1 个图元、再整组重生成; 只触发重试, 不保证达到
+          max_attempts: 3          # 整组生成的最多尝试次数 (含首次); 最终保留实际 mask 与真实合格像素
+          support_views: ${oc.select:geo_completion,false}  # G-pure: 另输出每个合格像素的来源帧位掩码 (双线性四邻域判据, recovery.support_views)
+          # phase / difficulty 等 curriculum 开关也放这里
+  val:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: 8
+    max_img_per_gpu: 24
+    # Shuffling in PyTorch DataLoader can sometimes copy large dicts and exceed CPU memory
+    # (see: https://github.com/pytorch/pytorch/issues/13246).
+    # To avoid this, set shuffle=False and enable common_config.inside_random=True instead.
+    shuffle: True
+    pin_memory: False
+    common_config:  # shared loader settings
+      fix_img_num: -1 # -1 means do not fix the number of images
+      fix_aspect_ratio: 1.0
+      load_track: False
+      track_num: 1024
+      training: False
+      inside_random: True
+      img_size: 224
+      patch_size: 14
+      rescale: True
+      rescale_aug: False
+      landscape_check: False
+      debug: False
+      get_nearby: True
+      load_depth: True
+      img_nums: [2, 12]
+
+      augs:
+        cojitter: False
+        cojitter_ratio: 0.5
+        scales: null
+        aspects: [1.0, 1.0]
+        color_jitter: null
+        gray_scale: False
+        gau_blur: False
+        # 遮挡验证 pass 用与训练相同的生成参数; 验证时忽略 enabled (所有臂都测),
+        # 每个样本的 mask 由 (序列, 帧号) 定种子, 各臂 / 各 checkpoint 相同。
+        occlusion: ${data.train.common_config.augs.occlusion}

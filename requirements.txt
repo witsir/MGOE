@@ -1,0 +1,7 @@
+torch==2.3.1
+torchvision==0.18.1
+numpy>=1.26,<2  # torch 2.3.1 built against NumPy 1.x; numpy>=2 crashes at import
+Pillow
+huggingface_hub
+einops
+safetensors

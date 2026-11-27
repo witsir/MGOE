@@ -1,0 +1,26 @@
+diff --git a/third_party/RAFT/core/layer.py b/third_party/RAFT/core/layer.py
+index ecf1e64..bf388a6 100644
+--- a/third_party/RAFT/core/layer.py
++++ b/third_party/RAFT/core/layer.py
+@@ -120,10 +120,11 @@ class BasicBlock(nn.Module):
+         if stride == 1 and in_planes == planes:
+             self.downsample = None
+         else:
++            # SEA-RAFT Tartan checkpoints store the downsample conv as
++            # ``downsample.0`` and its BatchNorm as a separate ``bn3`` module.
+             self.bn3 = norm_layer(planes)
+             self.downsample = nn.Sequential(
+-                conv1x1(in_planes, planes, stride=stride),
+-                self.bn3
++                conv1x1(in_planes, planes, stride=stride)
+             )
+ 
+     def forward(self, x):
+@@ -131,5 +132,5 @@ class BasicBlock(nn.Module):
+         y = self.relu(self.bn1(self.conv1(y)))
+         y = self.relu(self.bn2(self.conv2(y)))
+         if self.downsample is not None:
+-            x = self.downsample(x)
++            x = self.bn3(self.downsample(x))
+         return self.relu(x+y)
+\ No newline at end of file

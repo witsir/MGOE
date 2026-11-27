@@ -1,0 +1,7 @@
+# @package _global_
+# A2: aug + MaskEncoder (FiLM 注入), completion 关。
+occlusion_enabled: true
+model:
+  use_mask_encoder: true
+  mask_encoder_mode: film
+  enable_completion: false

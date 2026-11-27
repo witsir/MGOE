@@ -1,0 +1,17 @@
+# @package _global_
+# P1: 冻全部预训练 backbone (patch_embed + AA blocks + camera/register tokens);
+# 只训新模块 (MaskEncoder / occ_bias β / CompletionHead / CovisibilityHead) + 全部 head。
+# camera_token/register_token 是裸 Parameter, 靠 param-glob apply_freeze 才能点名冻 (见 §6)。
+phase_name: phase1
+optim:
+  frozen_module_names:
+    - "aggregator.patch_embed*"
+    - "aggregator.frame_blocks*"
+    - "aggregator.global_blocks*"
+    - "aggregator.camera_token"
+    - "aggregator.register_token"
+  backbone_lr_mult: 1.0          # 全冻, 无所谓 (backbone 组为空 -> 单组 base lr)
+checkpoint:
+  resume_checkpoint_path: vggt_ckpt/vggt_1b.pt   # 官方 VGGT-1B (相对 training/, 输入权重); strict=False (新模块不存在)
+  strict: false
+max_epochs: 8

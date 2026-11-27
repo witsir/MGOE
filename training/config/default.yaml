@@ -1,0 +1,338 @@
+# OCCAM base config. Two orthogonal config groups compose on top of this base:
+# DATA: the round's training mix (user 2026-10-13, docs/specs/data-recipe.md):
+#   CA-1M 30 : ScanNet++ 15 : HyperSim 15 : BlendedMVS 15 : KITTI-360 15 : Co3D 10 (len_train weights).
+#   ablation/*  -> model / loss / aug content   (§3 switch table)
+#   phase/*     -> freeze / lr / checkpoint      (§2 freeze table)
+# Run:  python train.py ablation=A3 phase=phase1 exp_name=A3_p1
+# Ordering note: default_dataset first, then _self_ (so its data block wins the merge),
+# then the ablation/phase groups LAST so they override the sane defaults below.
+defaults:
+  - default_dataset.yaml
+  - cluster: default_cluster        # 数据集路径 + 硬件旋钮 (@package _global_ 顶层平铺); 换环境可新增 config/cluster/<name>.yaml 并传 cluster=<name>
+  - _self_
+  - ablation: A0_ft
+  - phase: phase1
+
+exp_name: exp001
+occlusion_enabled: false   # top-level switch; default_dataset.yaml reads ${occlusion_enabled}
+geo_completion: false      # G-pure: loader 输出 support_views (GT 固定的来源帧), 由 loss.geo_completion 使用; ablation *_geo 打开
+img_size: 518
+num_workers: 6   # 训练 worker; 8 个时 Committed_AS 在严格记账节点上逼近上限 (2026-10-17), 见 val_num_workers 注释
+# 验证每个 pass 只取 limit_val_batches 个 batch, 且样本按索引固定种子 (与 worker 数无关); 少开 worker 以免
+# 每个 pass 开头 fork 的 worker 在严格内存记账节点 (vm.overcommit_memory=2) 上把 Committed_AS 推过上限 (Bus error)
+val_num_workers: 4
+seed_value: 42
+accum_steps: 1    # 不累积: S>=13 时 batch 只有 1 个序列, 累积不省显存; 小 S 时按 chunk 等权平均会造成样本 / 像素权重偏差
+patch_size: 14
+val_epoch_freq: 4   # 每 4 epoch (=3200 步) 一次 val, 相位含 epoch 0 (第 0 次当基线); 训练结束另有一次最终 val。
+                    # 定训练长度的试点臂 (A0_ft / A3) 用 val_epoch_freq=2 取更密的曲线; val 不影响训练随机序列。
+# max_img_per_gpu 由 cluster 组提供 (硬件旋钮下沉, 见 config/cluster/*.yaml); 此处不再定义默认值,
+# 否则 defaults 顺序 (cluster 在 _self_ 之前) 会让 cluster 的值被本文件悄悄覆盖。
+
+limit_train_batches: 800
+# 验证 (trainer.run_val): 固定样本 (每次同一批种子), 逐数据集 × {clean, occluded} 各跑一遍;
+# occluded 用训练同参数的遮挡, mask 由 (序列, 帧号) 定种子, 两 pass 同样本配对。
+# 下值 = 每 rank、每 (数据集, pass) 的 batch 数: 6 数据集 × 2 × 10 = 120 batch/rank。
+# 曲线 Epoch/val/<数据集>/<pass>/<key> 与数据集等权汇总 Epoch/val/<pass>/<key>;
+# 臂间比较看 metric_depth_absrel* (与 loss 组成无关), loss_objective 含各臂不同的辅助项。
+limit_val_batches: 10
+
+# 数据集路径 (co3d / blendedmvs / hypersim / ca1m / scannetpp / kitti360 及其 LiDAR 检查、capture 清单)
+# 由 cluster 组提供 (config/cluster/*.yaml, 顶层平铺)。co3d_anno_dir 仍可 CLI 覆盖: 启动脚本
+# 可把 anno 拷到节点本地盘后以 co3d_anno_dir=/local/... 指过去 (网络 FS 上 82 个
+# jgz × N rank 的重复小文件 IO -> 一次性顺序读)。SIST 长任务使用 job 私有挂载，见 scripts/README.md。
+
+data:
+  train:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: ${num_workers}
+    max_img_per_gpu: ${max_img_per_gpu}
+    common_config:
+      img_size: ${img_size}
+      patch_size: ${patch_size}
+      debug: False
+      repeat_batch: False
+    dataset:
+      _target_: data.composed_dataset.ComposedDataset
+      # 本轮配比 (用户 2026-10-13): CA-1M 30 : ScanNet++ 15 : HyperSim 15 : BlendedMVS 15 : KITTI-360 15 : Co3D 10。
+      # ComposedDataset 是 ConcatDataset + inside_random 均匀采样 ⇒ 采样概率 = len_train 占比,
+      # 故比例由下面显式 len_train 实现 (绝对值不重要, limit_train_batches 封顶步数)。
+      # VKitti 自 2026-10-09 退出默认配方 (本地缺分割; loader 保留)。
+      # CA-1M / ScanNet++: 选帧最小间隔 0.3 s、跨度上限 12 s; 按 GT–设备 LiDAR 一致性剔除场景 / 帧 (Python 默认阈值 0.3 / 0.3)。
+      dataset_configs:
+        - _target_: data.datasets.ca1m.CA1MDataset
+          split: train
+          CA1M_DIR: ${ca1m_dir}
+          CAPTURE_LIST: ${ca1m_captures}
+          LIDAR_CHECK_DIR: ${ca1m_lidar_check}
+          min_gap_s: 0.3
+          max_span_s: 12.0
+          len_train: 30000
+        - _target_: data.datasets.scannetpp.ScanNetppDataset
+          split: train
+          DERIVED_DIR: ${scannetpp_derived}
+          LIDAR_CHECK_DIR: ${scannetpp_lidar_check}
+          min_gap_s: 0.3
+          max_span_s: 12.0
+          len_train: 15000
+        - _target_: data.datasets.hypersim.HyperSimDataset
+          split: train
+          HyperSim_DIR: ${hypersim_dir}
+          len_train: 15000
+        - _target_: data.datasets.blendedmvs.BlendedMVSDataset
+          split: train
+          BlendedMVS_DIR: ${blendedmvs_dir}
+          len_train: 15000
+        - _target_: data.datasets.kitti360.KITTI360Dataset
+          split: train
+          KITTI360_DIR: ${kitti360_dir}
+          DERIVED_DIR: ${kitti360_derived}
+          len_train: 15000
+        - _target_: data.datasets.co3d.Co3dDataset
+          split: train
+          CO3D_DIR: ${co3d_dir}
+          CO3D_ANNOTATION_DIR: ${co3d_anno_dir}
+          len_train: 10000
+  val:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: ${val_num_workers}
+    max_img_per_gpu: ${max_img_per_gpu}
+    common_config:
+      img_size: ${img_size}
+      patch_size: ${patch_size}
+      debug: False
+    dataset:
+      _target_: data.composed_dataset.ComposedDataset
+      # split=test ⇒ 长度取 len_test; trainer.run_val 逐数据集单独验证 (only_dataset), len_test 不再决定验证构成。
+      # 场景级 holdout: CA-1M 官方 val captures、ScanNet++ nvs_sem_val、KITTI-360 官方 val 窗口、
+      # HyperSim 官方 val partition; 同样按 LiDAR 一致性剔除 GT 错误。
+      # VKitti 不参与验证 (2026-10-08): 其 loader 没有场景划分, split=test 读的就是训练序列。
+      dataset_configs:
+        - _target_: data.datasets.ca1m.CA1MDataset
+          split: test
+          CA1M_DIR: ${ca1m_dir}
+          CAPTURE_LIST: ${ca1m_val_captures}
+          LIDAR_CHECK_DIR: ${ca1m_lidar_check}
+          min_gap_s: 0.3
+          max_span_s: 12.0
+          len_test: 3000
+        - _target_: data.datasets.scannetpp.ScanNetppDataset
+          split: test
+          DERIVED_DIR: ${scannetpp_derived}
+          LIDAR_CHECK_DIR: ${scannetpp_lidar_check}
+          min_gap_s: 0.3
+          max_span_s: 12.0
+          len_test: 1500
+        - _target_: data.datasets.hypersim.HyperSimDataset
+          split: test
+          HyperSim_DIR: ${hypersim_dir}
+          len_test: 1500
+        - _target_: data.datasets.blendedmvs.BlendedMVSDataset
+          split: test
+          BlendedMVS_DIR: ${blendedmvs_dir}
+          len_test: 1500
+        - _target_: data.datasets.kitti360.KITTI360Dataset
+          split: test
+          KITTI360_DIR: ${kitti360_dir}
+          DERIVED_DIR: ${kitti360_derived}
+          len_test: 1500
+        - _target_: data.datasets.co3d.Co3dDataset
+          split: test
+          CO3D_DIR: ${co3d_dir}
+          CO3D_ANNOTATION_DIR: ${co3d_anno_dir}
+          len_test: 1000
+
+
+logging:
+  log_dir: logs/${exp_name}   # per-exp run dir; log.txt/tensorboard/model.txt/frozen.txt/trainable.txt all follow this
+  log_visuals: False
+  log_freq: 1
+  log_level_primary: DEBUG
+  log_level_secondary: WARNING
+  all_ranks: False
+  tensorboard_writer:
+    _target_: train_utils.tb_writer.TensorBoardLogger
+    path: ${logging.log_dir}/tensorboard
+  scalar_keys_to_log:
+    train:
+      keys_to_log:
+        - loss_objective
+        - loss_camera
+        - loss_T
+        - loss_R
+        - loss_FL
+        - loss_conf_depth
+        - loss_reg_depth
+        - loss_grad_depth
+        - loss_reg_comp
+        - comp_pixel_ratio
+        - loss_covis
+        - covis_pos_ratio
+        - loss_photo_comp
+        - photo_oob_frac
+        - photo_masked_frac
+        - loss_track
+        - loss_vis
+        - loss_conf_track
+    val:
+      keys_to_log:
+        - metric_depth_absrel
+        - metric_depth_absrel_visible
+        - metric_depth_absrel_recovery
+        - loss_objective
+        - loss_camera
+        - loss_T
+        - loss_R
+        - loss_FL
+        - loss_conf_depth
+        - loss_reg_depth
+        - loss_grad_depth
+        - loss_reg_comp
+        - comp_pixel_ratio
+        - loss_covis
+        - covis_pos_ratio
+        - loss_photo_comp
+        - photo_oob_frac
+        - photo_masked_frac
+        - loss_track
+        - loss_vis
+        - loss_conf_track
+
+
+
+checkpoint:
+  save_dir: ${logging.log_dir}/ckpts   # derived from the per-exp run dir (single source of truth)
+  save_freq: 2   # 带编号历史快照的间隔, 按已完成 epoch 数计: 存 checkpoint_2/4/.../10.pt, 后缀 = 已完成 epoch 数 (滚动 checkpoint.pt 每 epoch 都存); 多留回退点
+  resume_checkpoint_path: /YOUR/PATH/TO/CKPT   # phase overrides (P1: vggt_ckpt/vggt_1b.pt; P2/P2b: upstream phase ckpt)
+  strict: False
+
+
+loss:
+  _target_: loss.MultitaskLoss
+  camera:
+    weight: 5.0
+    loss_type: "l1" # The paper uses smooth l1 loss, but we found l1 loss is more stable than smooth l1 and l2 loss.
+  depth:
+    weight: 1.0
+    gradient_loss_fn: "grad"
+    valid_range: 0.98
+  point: null
+  # If you want to enable point, use the following config
+  # point:
+  #   weight: 1.0
+  #   gradient_loss_fn: "normal"
+  #   valid_range: 0.98
+  track: null
+  # If you want to enable tracking loss, set model.enable_track: true and use:
+  # track:
+  #   weight: 0.05        # λ (VGGT down-weights L_track by 0.05)
+  #   gamma: 0.8          # CoTracker2 refinement-iteration temporal decay
+  #   vis_weight: 1.0     # relative weight of the visibility BCE
+  #   conf_weight: 1.0    # relative weight of the (optional) confidence BCE
+  #   conf_thresh: 3.0    # px threshold for the confidence BCE target
+  completion:
+    weight: 0.05          # λ (ablation 覆盖): A3=0.05, A4=0.0; 标定见 docs/specs/ablation-design.md
+    # comp_rgb = input + M·Δ (M = 输入遮挡, 无 learned gate); loss = 𝒜 上逐像素 RGB L2 的均值, 无 confidence;
+    # 𝒜 = recovery_mask ∧ rgb_target_valid (loader 生成遮挡时算好); 共视容差 z_tol 在 augs.occlusion
+    min_pixels: 100      # 与 compute_depth_loss 的 <100 跳批阈值同构
+  covis: null            # A6 覆盖; {weight: 0.05, min_pixels: 100}
+  geo_completion: null   # G-pure 重投影光度损失 (ablation *_geo 覆盖); {weight: λ, min_pixels: 100}; 需 geo_completion: true
+  # covis:
+  #   weight: 0.05      # λ: covisibility 辅助任务权重, 与 completion 同量级起步
+  #   min_pixels: 100   # 遮挡有效区 < 此值则跳过 (graph-connected zero)
+  #   标签 = batch["recovery_mask"] 在 occ ∧ point_masks 上的取值, 与 completion 共用同一份
+
+
+
+optim:
+  param_group_modifiers: False
+  optimizer:
+    _target_: torch.optim.AdamW
+    lr: 5e-5
+    weight_decay: 0.05
+  # --- freeze / force-train (phase overrides frozen_module_names; see ADR-0008 / §6) ---
+  frozen_module_names: []          # phase 覆盖: 只点名预训练 backbone
+  trainable_param_names:           # force-train 覆盖: 新模块 + 全部 head 永远可训 (ablation-agnostic)
+    - "*mask_encoder*"
+    - "*occ_bias*"
+    - "*completion_head*"
+    - "*covis_head*"
+    - "*_head*"
+  # --- param-group lr (phase overrides for P2/P2b; 1.0 = single group / P1) ---
+  backbone_lr_mult: 1.0
+  backbone_lr_patterns:
+    - "aggregator.frame_blocks"
+    - "aggregator.global_blocks"
+  amp:
+    enabled: True
+    amp_dtype: bfloat16
+  gradient_clip:
+    _target_: train_utils.gradient_clip.GradientClipper
+    # setup_clipping 硬性要求「每个可训参数都被某条 module_name 覆盖」, 否则启动 fail。
+    # force-train 让所有新 head 永远可训 (§6), 故 completion/covis/track/point head 也须在此登记;
+    # 未启用的 head 匹配空列表, __call__ 自动跳过 (gradient_clip.py:102), 无副作用。
+    configs:
+      - module_name: ["aggregator"]
+        max_norm: 1.0   # feel free to reduce this if you see instabilities
+        norm_type: 2
+      - module_name: ["depth"]
+        max_norm: 1.0   # feel free to reduce this if you see instabilities
+        norm_type: 2
+      - module_name: ["camera"]
+        max_norm: 1.0   # feel free to reduce this if you see instabilities
+        norm_type: 2
+      - module_name: ["completion_head", "covis_head", "track_head", "point_head"]
+        max_norm: 1.0   # 新 head (force-train 永远可训); 未启用时匹配空列表, 自动跳过
+        norm_type: 2
+  options:
+    lr:
+      - scheduler:
+          _target_: fvcore.common.param_scheduler.CompositeParamScheduler
+          schedulers:
+            - _target_: fvcore.common.param_scheduler.LinearParamScheduler
+              start_value: 1e-8
+              end_value: 5e-5
+            - _target_: fvcore.common.param_scheduler.CosineParamScheduler
+              start_value: 5e-5
+              end_value: 1e-8
+          lengths: [0.05, 0.95]
+          interval_scaling: ['rescaled', 'rescaled']
+    weight_decay:   # wd 恒定 0.05、与 lr 并列以保持 options 结构完整
+      - scheduler:
+          _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+          value: 0.05
+
+
+
+
+max_epochs: 20
+
+model:
+  _target_: vggt.models.vggt.VGGT
+  enable_camera: True
+  enable_depth: True
+  enable_point: False
+  enable_track: False
+  use_mask_encoder: false        # ablation 覆盖 (A2/A3/A4/A5*/A6)
+  mask_encoder_mode: film        # film | additive (A5-additive)
+  use_attn_bias: false           # 候选 key 抑制机制 B_ij=-β·m_j (ADR-0007)；对照见 docs/specs/ablation-design.md
+  attn_bias_shape: per_layer_head # scalar | per_head | per_layer_head
+  enable_completion: false       # A3/A4/A3-noBias/A6 置 true
+  enable_covis_head: false       # A6 置 true
+  covis_num_classes: 2           # 2: covisible/否 (BCE-等价); 3: Alligat0R 三类需扩展 covis 计算
+  checkpoint_heads: true         # 训练时 DPT head 按 ~8 张图分块做梯度检查点 (fp32 全分辨率 head 是 A40 显存瓶颈); 数值不变, 推理不生效
+
+distributed:
+  # check https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html for options
+  backend: nccl
+  comms_dtype: None
+  find_unused_parameters: False
+  timeout_mins: 30
+  gradient_as_bucket_view: True  # Less memory used
+  bucket_cap_mb: 25
+  broadcast_buffers: True
+
+cuda:
+    cudnn_deterministic: False
+    cudnn_benchmark: False
+    allow_tf32: True

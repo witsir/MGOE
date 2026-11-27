@@ -1,0 +1,9 @@
+# @package _global_
+# A5-attnbias: structural intervention (attention-bias key 压制), 不走 MaskEncoder。
+# β=aggregator.occ_bias_beta 零初始化, P1 即生效 (score 直接压制不依赖 attention 适应)。见 ADR-0007。
+occlusion_enabled: true
+model:
+  use_mask_encoder: false
+  use_attn_bias: true
+  attn_bias_shape: per_layer_head
+  enable_completion: false

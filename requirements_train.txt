@@ -1,0 +1,10 @@
+# 训练环境依赖。先装推理基础（torch 2.3.1+cu121 + base），再加训练独有包。
+# 用法：pip install -r requirements_train.txt
+-r requirements.txt
+hydra-core
+fvcore
+tensorboard
+wcmatch
+matplotlib
+h5py
+py7zr

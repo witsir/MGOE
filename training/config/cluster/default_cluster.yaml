@@ -1,0 +1,17 @@
+# @package _global_
+# Default dataset root configuration.
+# Set OCCAM_DATA_ROOT (and optional per-dataset overrides) via environment variables or CLI overrides.
+occam_data_root: ${oc.env:OCCAM_DATA_ROOT,./datasets/OCCAM}
+co3d_dir: ${occam_data_root}/co3d/co3d_orin
+co3d_anno_dir: ${occam_data_root}/co3d/co3d_anno
+blendedmvs_dir: ${oc.env:OCCAM_BLENDEDMVS_ROOT,${occam_data_root}}/blendedmvs/BlendedMVS
+hypersim_dir: ${oc.env:OCCAM_HYPERSIM_ROOT,${occam_data_root}}/hypersim
+ca1m_dir: ${occam_data_root}/ca1m
+ca1m_captures: ${occam_data_root}/preprocess_datasets_scripts/ca1m/subsets/all_train_captures.tsv
+ca1m_val_captures: ${occam_data_root}/preprocess_datasets_scripts/ca1m/subsets/all_val_captures.tsv
+ca1m_lidar_check: ${occam_data_root}/preprocess_datasets_scripts/ca1m/geometry_checks/all/lidar
+scannetpp_derived: ${oc.env:OCCAM_SCANNETPP_ROOT,${occam_data_root}}/scannetpp/derived/iphone_mesh_640_v1
+scannetpp_lidar_check: ${oc.env:OCCAM_SCANNETPP_ROOT,${occam_data_root}}/scannetpp/derived_lidar_check/v1
+kitti360_dir: ${oc.env:OCCAM_KITTI360_ROOT,${occam_data_root}}/kitti360
+kitti360_derived: ${oc.env:OCCAM_KITTI360_ROOT,${occam_data_root}}/kitti360/derived/static_depth_r6_v3
+max_img_per_gpu: 24

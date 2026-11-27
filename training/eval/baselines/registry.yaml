@@ -1,0 +1,117 @@
+version: pose_baselines_v1
+protocol: OCCAM frozen sampling protocol; raw RGB; no GT mask injected
+input_digest: ab7b9148138eca0e578b76412e61d6137d107b7e33c4c5caa3de8bfbf34517bd
+input_counts:
+  bonn: {n10: 24, n16: 24, n24: 22}
+  tum: {n24: 30}
+method_lock: ../../../OCCAM-baselines/method_locks/pose_baselines_v1.json
+
+methods:
+  more_fa:
+    label: MoRe-FA
+    repo_url: https://github.com/HellexF/MoRe
+    repo_commit: f330a3499dcb96e53715156c23bf32fb4d01cd92
+    submodules: {}
+    entry: training/config/omniworld_full.yaml + pretrained/more_full.pt
+    checkpoint:
+      path: pretrained/more_full.pt
+      size: 5677547294
+      sha256: 8ac67b4870da62052a7529d9c71db200d943f9b061f71459c721665ca97454d0
+    patches:
+      - patches/more_inference_compat.patch
+    env:
+      python: "3.10.20"
+      torch: "2.5.1+cu121"
+      note: >-
+        README 要求 torch 2.9/cu129；集群 A40/L20 上以 torch 2.5.1+cu121 安装并验证
+        checkpoint strict load（1465/1465 keys）。MagiAttention 仅 stream 路径使用，
+        full-attention 通过兼容 patch 跳过其 import。
+    config:
+      image_size: 518
+      attention: full
+      scene_graph: all-pairs feed-forward
+      global_alignment: false
+      conf_percentile: 50.0
+      predict_motion: false
+
+  easi3r_dust3r:
+    label: Easi3R-DUSt3R
+    repo_url: https://github.com/Inception3D/Easi3R
+    repo_commit: 146a77d77c863ddd0bd7a559fa35f69722fc3c50
+    submodules: {}
+    entry: demo.py (non-interactive branch)
+    checkpoints:
+      DUSt3R_ViTLarge_BaseDecoder_512_dpt.pth:
+        size: 2285005731
+        sha256: 9f194a32e34fc124ed10f64115b8e848b7da87c2d1ed131d34b4806721c19dbd
+      RAFT/Tartan-C-T-TSKH-spring540x960-M.pth:
+        size: 78882730
+        sha256: 93738a1499b28f0a7fd722b9ea793343bcc81e56f8a1b019345c2d5bc455438e
+    patches:
+      - patches/Easi3R_raft_downsample.patch
+    env:
+      python: "3.10.20"
+      torch: "2.5.1+cu121"
+    config:
+      image_size: 512
+      backbone: DUSt3R_ViTLarge_BaseDecoder_512_dpt
+      scene_graph: swinstride-5-noncyclic
+      batch_size: 1
+      niter: 300
+      schedule: linear
+      lr: 0.01
+      shared_focal: true
+      temporal_smoothing_weight: 0.0
+      translation_weight: 1.0
+      flow_loss_weight: 0.01
+      flow_loss_start_iter: 0.1
+      flow_loss_threshold: 25
+      use_atten_mask: true
+      sam2_mask_refine: false
+      use_gt_mask: false
+
+  monst3r_go:
+    label: MonST3R-GO
+    repo_url: https://github.com/Junyi42/monst3r
+    repo_commit: 574cc77ad278bad582f470e5382624e01f8769a7
+    submodules:
+      croco: bd6f4e07d5c4f13ae5388efc052dadf142aff754
+      viser: 9cc17333225c9ca23806ad5384e988eb5707ff1c
+    submodule_note: viser 未安装（仅可视化，不进入 pose 推理）
+    entry: demo.py (non-interactive branch)
+    checkpoints:
+      MonST3R_PO-TA-S-W_ViTLarge_BaseDecoder_512_dpt.safetensors:
+        size: 2284790056
+        sha256: 53089f3bf16ef8d546d9c00232474f2b42490ce359986a1795795c6dc07a3e57
+      config.json:
+        size: 453
+        sha256: fccd9c31cacd66a9a7a511e1debf8ddc43525d252b2378ffdff584ac8e237071
+      RAFT/Tartan-C-T-TSKH-spring540x960-M.pth:
+        size: 78882730
+        sha256: 93738a1499b28f0a7fd722b9ea793343bcc81e56f8a1b019345c2d5bc455438e
+      SAM2/sam2.1_hiera_large.pt:
+        size: 898083611
+        sha256: 2647878d5dfa5098f2f8649825738a9345572bae2d4350a2468587ece47dd318
+    patches:
+      - patches/monst3r_raft_downsample.patch
+    env:
+      python: "3.10.20"
+      torch: "2.5.1+cu121"
+    config:
+      image_size: 512
+      scene_graph: swinstride-5-noncyclic
+      batch_size: 16
+      niter: 300
+      schedule: linear
+      lr: 0.01
+      shared_focal: true
+      temporal_smoothing_weight: 0.01
+      translation_weight: 1.0
+      flow_loss_weight: 0.01
+      flow_loss_start_iter: 0.1
+      flow_loss_threshold: 25
+      use_self_mask: true
+      use_gt_mask: false
+      sam2_mask_refine: true
+      real_time: false
+      window_wise: false

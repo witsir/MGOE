@@ -1,0 +1,8 @@
+# @package _global_
+# A1: 只开合成遮挡 augmentation (mask encoder / completion 全关)。
+occlusion_enabled: true
+model:
+  use_mask_encoder: false
+  use_attn_bias: false
+  enable_completion: false
+  enable_covis_head: false

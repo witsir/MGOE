@@ -1,0 +1,19 @@
+# @package _global_
+# P2 (默认): 只冻 patch_embed (DINOv2); AA blocks + camera/register tokens 解冻并进 0.1×base 组;
+# 新模块 + head 仍 base lr。resume 自 P1 产出 ckpt。
+phase_name: phase2
+optim:
+  frozen_module_names:
+    - "aggregator.patch_embed*"
+  backbone_lr_mult: 0.1
+  backbone_lr_patterns:
+    - "aggregator.frame_blocks"
+    - "aggregator.global_blocks"
+    - "aggregator.camera_token"
+    - "aggregator.register_token"
+checkpoint:
+  # ← 指向上游 P1 ckpt; 用 CLI 覆盖为实际路径, e.g.
+  #   checkpoint.resume_checkpoint_path=logs/A3_p1/ckpts/checkpoint.pt
+  resume_checkpoint_path: logs/PLACEHOLDER_P1_EXP/ckpts/checkpoint.pt
+  strict: false
+max_epochs: 16   # 12,800 步; 先由 A0_ft 与 A3 两臂检验是否足够 (val_epoch_freq=2), 再统一用于其余臂

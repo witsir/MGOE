@@ -1,0 +1,9 @@
+# @package _global_
+# A0-ft: 干净归因的受控基线 (同数据/同 P1→P2 日程, 关 aug/mask/completion)。
+# Go/No-go 的 "A1 vs A0" 必须用 A0-ft。A0-stock (官方 ckpt 仅 eval) 不走训练, 无需 config。
+occlusion_enabled: false
+model:
+  use_mask_encoder: false
+  use_attn_bias: false
+  enable_completion: false
+  enable_covis_head: false

@@ -1,0 +1,12 @@
+# @package _global_
+# A3-noBias (leave-one-out): 同 A3 但关 attn_bias, 测 bias 在 completion 在场时的边际贡献。
+# 是否执行由实验 plan 决定，不能仅凭 β 范数免跑；见 docs/specs/ablation-design.md。
+occlusion_enabled: true
+model:
+  use_mask_encoder: true
+  mask_encoder_mode: film
+  use_attn_bias: false
+  enable_completion: true
+loss:
+  completion:
+    weight: 0.05

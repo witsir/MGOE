@@ -1,0 +1,14 @@
+# @package _global_
+# A5-attnbias + 几何对应补全 (G-pure): aug + attention-bias, 无 FiLM、无 completion head;
+# 𝒜 上的重投影光度损失 (loss.geo_completion)。与 A2_geo 同 λ, 两臂只差 mask 注入方式。
+occlusion_enabled: true
+geo_completion: true
+model:
+  use_mask_encoder: false
+  use_attn_bias: true
+  attn_bias_shape: per_layer_head
+  enable_completion: false
+loss:
+  geo_completion:
+    weight: ???        # λ 由梯度份额诊断确定 (启动时显式覆盖 loss.geo_completion.weight)
+    min_pixels: 100

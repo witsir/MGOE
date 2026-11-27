@@ -1,0 +1,10 @@
+# @package _global_
+# A2b: aug + MaskEncoder(FiLM) + attn_bias, completion 关。主链 A2→A2b 增量 = attn_bias。
+# 注入机制 2×2 的 "both" 格 (A1=无 / A2=film / A5-attnbias=bias / A2b=both)。见 docs/specs/ablation-design.md。
+occlusion_enabled: true
+model:
+  use_mask_encoder: true
+  mask_encoder_mode: film
+  use_attn_bias: true
+  attn_bias_shape: per_layer_head
+  enable_completion: false

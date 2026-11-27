@@ -1,0 +1,211 @@
+{
+ "version": "v1",
+ "confirmed": "2026-10-08 (user)",
+ "note": "Bonn 箱子类序列中按任务目标指定的排除箱子: 在目标清晰可见的一帧 (关联帧序号 frame, 原始 RGB 坐标) 用框或 mask 提示, SAM3 视频向整个序列传播, 在其出现的所有帧中排除。人/气球另用文本提示。 传播后跟丢的目标在 extra_prompts 中补提示 (同一跟踪对象, 格式同主提示)。",
+ "text_prompts": [
+  "person",
+  "balloon"
+ ],
+ "sequences": {
+  "rgbd_bonn_moving_nonobstructing_box": [
+   {
+    "frame": 702,
+    "rgb": "1548266088.98519.png",
+    "prompt": "box",
+    "note": "taped box pushed across floor",
+    "box_xyxy": [
+     365,
+     269,
+     585,
+     475
+    ]
+   }
+  ],
+  "rgbd_bonn_moving_nonobstructing_box2": [
+   {
+    "frame": 228,
+    "rgb": "1548266194.79233.png",
+    "prompt": "box",
+    "note": "taped box floor -> desk",
+    "box_xyxy": [
+     205,
+     226,
+     410,
+     448
+    ]
+   }
+  ],
+  "rgbd_bonn_moving_obstructing_box": [
+   {
+    "frame": 270,
+    "rgb": "1548339357.77539.png",
+    "prompt": "mask",
+    "note": "large RADON box carried in front of camera",
+    "box_xyxy": [
+     0,
+     7,
+     396,
+     480
+    ],
+    "mask": "targets_v1_masks/rgbd_bonn_moving_obstructing_box_f270.png"
+   }
+  ],
+  "rgbd_bonn_moving_obstructing_box2": [
+   {
+    "frame": 336,
+    "rgb": "1548339392.02650.png",
+    "prompt": "mask",
+    "note": "large RADON box carried in front of camera",
+    "box_xyxy": [
+     7,
+     0,
+     640,
+     480
+    ],
+    "mask": "targets_v1_masks/rgbd_bonn_moving_obstructing_box2_f336.png"
+   }
+  ],
+  "rgbd_bonn_placing_nonobstructing_box": [
+   {
+    "frame": 558,
+    "rgb": "1548265177.54160.png",
+    "prompt": "box",
+    "note": "taped box placed on floor",
+    "box_xyxy": [
+     341,
+     270,
+     479,
+     458
+    ]
+   }
+  ],
+  "rgbd_bonn_placing_nonobstructing_box2": [
+   {
+    "frame": 384,
+    "rgb": "1548265220.94364.png",
+    "prompt": "box",
+    "note": "taped box placed on floor",
+    "box_xyxy": [
+     232,
+     320,
+     420,
+     465
+    ]
+   }
+  ],
+  "rgbd_bonn_placing_nonobstructing_box3": [
+   {
+    "frame": 606,
+    "rgb": "1548265383.96040.png",
+    "prompt": "box",
+    "note": "taped box placed on floor",
+    "box_xyxy": [
+     251,
+     285,
+     444,
+     438
+    ]
+   }
+  ],
+  "rgbd_bonn_placing_obstructing_box": [
+   {
+    "frame": 624,
+    "rgb": "1548339486.43747.png",
+    "prompt": "mask",
+    "note": "large RADON box placed in front of camera",
+    "box_xyxy": [
+     0,
+     101,
+     567,
+     480
+    ],
+    "mask": "targets_v1_masks/rgbd_bonn_placing_obstructing_box_f624.png"
+   }
+  ],
+  "rgbd_bonn_removing_nonobstructing_box": [
+   {
+    "frame": 90,
+    "rgb": "1548265289.61604.png",
+    "prompt": "box",
+    "note": "taped box removed from floor",
+    "box_xyxy": [
+     194,
+     262,
+     404,
+     409
+    ]
+   }
+  ],
+  "rgbd_bonn_removing_nonobstructing_box2": [
+   {
+    "frame": 216,
+    "rgb": "1548265404.10295.png",
+    "prompt": "box",
+    "note": "taped box removed from floor",
+    "box_xyxy": [
+     321,
+     243,
+     511,
+     385
+    ]
+   }
+  ],
+  "rgbd_bonn_removing_obstructing_box": [
+   {
+    "frame": 450,
+    "rgb": "1548339609.77173.png",
+    "prompt": "mask",
+    "note": "large RADON box removed",
+    "box_xyxy": [
+     0,
+     56,
+     640,
+     480
+    ],
+    "mask": "targets_v1_masks/rgbd_bonn_removing_obstructing_box_f450.png"
+   }
+  ],
+  "rgbd_bonn_kidnapping_box": [
+   {
+    "frame": 390,
+    "rgb": "1548265491.20812.png",
+    "prompt": "box",
+    "note": "taped box moved floor -> desk out of view",
+    "box_xyxy": [
+     382,
+     329,
+     605,
+     469
+    ]
+   }
+  ],
+  "rgbd_bonn_kidnapping_box2": [
+   {
+    "frame": 132,
+    "rgb": "1548265579.52065.png",
+    "prompt": "box",
+    "note": "taped box moved floor -> desk out of view (no auto track)",
+    "box_xyxy": [
+     204,
+     267,
+     446,
+     424
+    ],
+    "extra_prompts": [
+     {
+      "frame": 852,
+      "rgb": "1548265603.81909.png",
+      "prompt": "box",
+      "box_xyxy": [
+       296,
+       78,
+       490,
+       186
+      ],
+      "note": "supplement 2026-10-08: box on desk after kidnapping; v2 track lost it from ~frame 330"
+     }
+    ]
+   }
+  ]
+ }
+}

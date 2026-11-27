@@ -1,0 +1,41 @@
+diff --git a/vggt/layers/attention.py b/vggt/layers/attention.py
+index 7014bc9..ccedaae 100644
+--- a/vggt/layers/attention.py
++++ b/vggt/layers/attention.py
+@@ -17,8 +17,12 @@ import torch
+ from torch import Tensor
+ from torch import nn
+ import torch.nn.functional as F
+-from magi_attention.functional.flex_flash_attn import flex_flash_attn_func
+-from magi_attention.common.enum import AttnMaskType
++try:  # Full-attention inference does not use MagiAttention; keep stream-only imports optional.
++    from magi_attention.functional.flex_flash_attn import flex_flash_attn_func
++    from magi_attention.common.enum import AttnMaskType
++except ImportError:  # pragma: no cover - exercised on CPU-only/full-attention installs
++    flex_flash_attn_func = None
++    AttnMaskType = None
+ # from xformers.ops import memory_efficient_attention
+ 
+ XFORMERS_AVAILABLE = False
+diff --git a/vggt/models/aggregator.py b/vggt/models/aggregator.py
+index ffa079c..9918ce8 100644
+--- a/vggt/models/aggregator.py
++++ b/vggt/models/aggregator.py
+@@ -344,7 +344,7 @@ class Aggregator(nn.Module):
+ 
+         return tokens, frame_idx, intermediates, attn_weight
+ 
+-    def _process_global_attention(self, tokens, B, S, P, C, global_idx, pos=None, save_intermediate=False):
++    def _process_global_attention(self, tokens, B, S, P, C, global_idx, pos=None, save_intermediate=False, save_attn=False):
+         """
+         Process global attention blocks. We keep tokens in shape (B, S*P, C).
+         """
+@@ -565,7 +565,7 @@ class StreamAggregator(Aggregator):
+ 
+         return tokens, frame_idx, intermediates, attn_weight
+ 
+-    def _process_global_attention(self, tokens, B, S, P, C, global_idx, pos=None, save_intermediate=False):
++    def _process_global_attention(self, tokens, B, S, P, C, global_idx, pos=None, save_intermediate=False, save_attn=False):
+         """
+         Process global attention blocks. We keep tokens in shape (B, S*P, C).
+         """
