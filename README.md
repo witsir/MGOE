@@ -4,13 +4,23 @@ Official implementation of **MGOE: Mask-Guided Object Exclusion for Feed-Forward
 
 [Paper](https://arxiv.org/abs/2611.37560) | [PDF](https://arxiv.org/pdf/2611.37560) | [HTML](https://arxiv.org/html/2611.37560v1) | [Citation](#citation)
 
-MGOE extends feed-forward multi-view 3D reconstruction ([VGGT](https://github.com/facebookresearch/vggt)) to exclude user-specified foreground or dynamic objects while recovering background geometry supported by observations in other input views.
+## Abstract
 
-> **Naming note.** OCCAM was the development name of this project; MGOE is the method name used in the paper and this release. Some code identifiers, environment variables, and paths retain the OCCAM name for compatibility with existing configurations and experiment artifacts. We plan to consolidate these names under MGOE after the rebuttal period. For now, please use the identifiers shown in the documentation and examples.
+We introduce **MGOE**, a mask-guided framework that enables feed-forward 3D reconstruction to exclude user-specified objects and recover background geometry supported by other input views. Dynamic objects can disrupt reconstruction, while even static objects may be unwanted in scene representations used by downstream applications. Deleting unwanted points after reconstruction does not itself recover the occluded background or correct camera pose errors caused by object motion.
+
+We train the model through **geometry-guided synthetic occlusion**, masking surfaces observed in other views while retaining their original geometric supervision. We study feature-wise linear modulation (FiLM) and attention bias as alternative mask-conditioning mechanisms, yielding `MGOE(FiLM)` and `MGOE(AttnBias)`, respectively.
+
+The FiLM variant yields stronger object exclusion on real dynamic scenes, reducing median background depth AbsRel from **0.2457 to 0.0257** and median foreground leakage from **84.01% to 2.74%** on Bonn relative to a controlled fine-tuning baseline. Evaluations on four clean-scene benchmarks further demonstrate that this configuration preserves general-purpose geometric reconstruction performance while improving selected metrics over a controlled fine-tuning baseline.
+
+## Implementation
+
+This release instantiates MGOE on the pretrained [VGGT](https://github.com/facebookresearch/vggt) backbone and includes the training pipeline, mask-conditioned models, evaluation tools, and interactive point-cloud visualization.
 
 - **Geometry-Guided Synthetic Occlusion**: Uses multi-view ground-truth depth and camera poses to place synthetic occluders on cross-view-observable surfaces while preserving original geometric supervision.
 - **Mask Conditioning**: Injects binary exclusion masks via zero-initialized, bias-free **FiLM** token modulation (`MGOE(FiLM)`, main configuration) or learnable key-side **Attention Bias** (`MGOE(AttnBias)`), keeping empty-mask forward passes strictly identity-preserving.
 - **Cross-View Appearance Recovery**: Post-hoc geometric color transfer (with optional local affine boundary color correction) restores masked point-cloud appearance from unmasked source views without altering predicted depth or camera poses.
+
+> **Naming note.** OCCAM was the development name of this project; MGOE is the method name used in the paper and this release. Some code identifiers, environment variables, and paths retain the OCCAM name for compatibility with existing configurations and experiment artifacts. We plan to consolidate these names under MGOE after the rebuttal period. For now, please use the identifiers shown in the documentation and examples.
 
 ---
 
