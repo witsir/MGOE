@@ -2,6 +2,8 @@
 
 Official implementation of **MGOE: Mask-Guided Object Exclusion for Feed-Forward 3D Reconstruction**.
 
+[Paper](https://arxiv.org/abs/2611.37560) | [PDF](https://arxiv.org/pdf/2611.37560) | [HTML](https://arxiv.org/html/2611.37560v1) | [Citation](#citation)
+
 MGOE extends feed-forward multi-view 3D reconstruction ([VGGT](https://github.com/facebookresearch/vggt)) to exclude user-specified foreground or dynamic objects while recovering background geometry supported by observations in other input views.
 
 > **Naming note.** OCCAM was the development name of this project; MGOE is the method name used in the paper and this release. Some code identifiers, environment variables, and paths retain the OCCAM name for compatibility with existing configurations and experiment artifacts. We plan to consolidate these names under MGOE after the rebuttal period. For now, please use the identifiers shown in the documentation and examples.
@@ -271,6 +273,24 @@ python training/eval/eth3d_pointmap.py --ckpt /path/to/mgoe_film.pt --ablation A
 python training/eval/eth3d_pointmap.py --num-views 24 --view-seed 0 --stage metrics \
     --pred-dir outputs/eval/eth3d_pred --gt-cache /path/to/eth3d_gt_cache \
     --evaluator /path/to/ETH3DMultiViewEvaluation --out outputs/eval/eth3d_n24.json
+```
+
+---
+
+## Citation
+
+If you find this work useful, please cite our paper:
+
+```bibtex
+@misc{zhang2026mgoe,
+  title         = {{MGOE}: Mask-Guided Object Exclusion for Feed-Forward {3D} Reconstruction},
+  author        = {Yuhang Zhang and S{\"o}ren Schwertfeger},
+  year          = {2026},
+  eprint        = {2611.37560},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2611.37560}
+}
 ```
 
 ---
